@@ -1,0 +1,23 @@
+# Ignore intermediate and output files
+*.parquet
+*.log
+*.metrics.csv
+results/
+.snakemake/
+*.png
+*.pdf
+*.dot
+*.h5ad
+logs/*
+test*
+data/*
+data/metadata/*
+data/debug/*
+*.RData
+*.tsv
+*.RDataTmp
+*.pyc
+docs/
+plots/
+logs/
+.ipynb_checkpoints/

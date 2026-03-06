@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this pipeline, please cite it as below."
+title: "psychad-liana-pipeline"
+authors:
+  - family-names: Porras
+    given-names: Christian
+    orcid: https://orcid.org/0000-0002-XXXX-XXXX
+    affiliation: Mount Sinai, Department of Neuroscience
+version: 1.0.0
+date-released: 2024-07-14
+doi: 10.5281/zenodo.XXXXXXX  # Replace with real Zenodo DOI if published
+repository-code: https://github.com/chrisporras/psychad-liana-pipeline
+keywords:
+  - Snakemake
+  - single-cell RNA-seq
+  - ligand-receptor interactions
+  - cell-cell communication
+  - LIANA
+  - PsychAD
