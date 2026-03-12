@@ -1,0 +1,12 @@
+name: liana_2025
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.10
+  - scanpy
+  - anndata
+  - pandas
+  - numpy
+  - pyarrow
+  - liana
