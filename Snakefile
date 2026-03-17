@@ -13,8 +13,21 @@ shell.executable("/bin/bash")
 
 import os
 import pandas as pd
+from pathlib import Path
 
-configfile: "config.yaml"
+PIPELINE_ROOT = config.get("pipeline_root", "")
+RUN_DIR = config.get("run_dir", os.getcwd())
+CONFIG_PATH = config.get("config_path", "")
+
+RUN_LIANA_SINGLE      = workflow.source_path("workflow/scripts/run_liana_single.py")
+AGGREGATE_PARQUETS    = workflow.source_path("workflow/scripts/aggregate_parquets.py")
+FILTER_LIANA_SCORES   = workflow.source_path("workflow/scripts/filter_liana_scores.py")
+SUMMARIZE_METRICS_PY  = workflow.source_path("workflow/scripts/summarize_metrics.py")
+PLOT_METRICS_PY       = workflow.source_path("workflow/scripts/plot_metrics.py")
+RUN_DREAM_R           = workflow.source_path("workflow/scripts/run_dream.R")
+WRITE_DREAM_MANIFEST  = workflow.source_path("workflow/scripts/write_dream_manifest.py")
+DREAM_META_R          = workflow.source_path("workflow/scripts/dream_meta.R")
+QC_DREAM_META_PY      = workflow.source_path("workflow/scripts/qc_dream_meta.py")
 
 # ------------------------------------------------------------
 # Helpers
@@ -49,6 +62,10 @@ def ensure_dir(path):
 def fmt_float(x):
     return f"{float(x):.2f}"
 
+def resolve_run_path(path):
+    if path is None:
+        return None
+    return path if os.path.isabs(path) else os.path.normpath(os.path.join(RUN_DIR, path))
 # ------------------------------------------------------------
 # Read config
 # ------------------------------------------------------------
@@ -285,7 +302,8 @@ rule run_liana_donor:
     params:
         sample_label=SAMPLE_LABEL,
         cell_label=CELL_LABEL,
-        log_flag="--force_log1p" if FORCE_LOG1P else ""
+        log_flag="--force_log1p" if FORCE_LOG1P else "",
+        script=RUN_LIANA_SINGLE
     log:
         run=os.path.join(PER_DONOR_DIR, "{donor}/{donor}.runlog.txt")
     threads: 1
@@ -298,7 +316,7 @@ rule run_liana_donor:
         mkdir -p $(dirname {output.result})
         export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
         export HDF5_USE_FILE_LOCKING=FALSE
-        python scripts/run_liana_single.py \
+        python {params.script} \
             --data_path {input.h5ad} \
             --donor {wildcards.donor} \
             --sample_label {params.sample_label} \
@@ -315,10 +333,11 @@ if not AGGREGATED_IS_EXTERNAL:
             AGGREGATED_PATH
         params:
             input_dir=PER_DONOR_DIR,
-            output_file=AGGREGATED_PATH
+            output_file=AGGREGATED_PATH,
+            script=AGGREGATE_PARQUETS
         shell:
             r"""
-            python scripts/aggregate_parquets.py \
+            python {params.script} \
                 --input_dir {params.input_dir} \
                 --output_path {params.output_file}
             """
@@ -346,6 +365,7 @@ rule filter_aggregated_scores:
         total_donors=TOTAL_DONORS_FILT,
         min_cci_var=MIN_CCI_VAR,
         engine=ENGINE,
+        script=FILTER_LIANA_SCORES
     run:
         opt_args = []
 
@@ -371,7 +391,7 @@ rule filter_aggregated_scores:
 
         shell(rf"""
             mkdir -p $(dirname {output.filtered})
-            python scripts/filter_liana_scores.py \
+            python {params.script} \
                 --input {input.agg} \
                 --output {output.filtered} \
                 --col-cci {params.col_cci} \
@@ -400,10 +420,11 @@ rule summarize_status:
     output:
         status=STATUS_METRICS_PATH
     params:
-        metrics_dir=PER_DONOR_DIR
+        metrics_dir=PER_DONOR_DIR,
+        script=SUMMARIZE_METRICS_PY
     shell:
         r"""
-        python scripts/summarize_metrics.py {output.status} {params.metrics_dir}
+        python {params.script} {output.status} {params.metrics_dir}
         """
 
 rule plot_metrics:
@@ -413,9 +434,11 @@ rule plot_metrics:
     output:
         barplot=BARPLOT_PATH,
         heatmap=HEATMAP_PATH
+    params:
+        script=PLOT_METRICS_PY
     shell:
         r"""
-        python scripts/plot_metrics.py {input.summary} {output.barplot} {output.heatmap}
+        python {params.script} {input.summary} {output.barplot} {output.heatmap}
         """
 
 rule run_dream:
@@ -435,12 +458,13 @@ rule run_dream:
         min_donors=MIN_DONORS,
         min_ccis=MIN_CCIS,
         label=DREAM_LABEL,
-        config_file=CONFIG_PATH
+        config_file=CONFIG_PATH,
+        script=RUN_DREAM_R
     threads: 8
     shell:
         r"""
         mkdir -p {params.outdir}
-        Rscript scripts/run_dream.R \
+        Rscript {params.script} \
           --pivot {input.pivot} \
           --metadata {input.metadata} \
           --contrast {wildcards.contrast} \
@@ -467,10 +491,11 @@ rule dream_manifest:
     output:
         DREAM_MANIFEST
     params:
-        input_dir=DREAM_DIR
+        input_dir=DREAM_DIR,
+        script=WRITE_DREAM_MANIFEST
     shell:
         r"""
-        python scripts/write_dream_manifest.py \
+        python {params.script} \
             --input_dir {params.input_dir} \
             --output {output}
         """
@@ -489,10 +514,11 @@ rule run_meta_analysis:
         method=config.get("meta_method", "FE"),
         overwrite_flag="--overwrite" if config.get("meta_overwrite", True) else "",
         verbose_flag="--verbose" if config.get("meta_verbose", True) else "",
+        script=DREAM_META_R
     shell:
         r"""
         mkdir -p {params.output_dir}
-        Rscript scripts/dream_meta.R \
+        Rscript {params.script} \
           --toptable1 "{input.toptable1}" \
           --toptable2 "{input.toptable2}" \
           --output "{output.result}" \
@@ -509,7 +535,7 @@ rule run_meta_analysis:
 
 rule qc_dream:
     input:
-        contrast_map="data/metadata/contrast_map_nodup.csv",
+        contrast_map=CONTRAST_MAP,
         parquet_files=[dream_paths(c)["toptable"] for c in CONTRASTS]
     output:
         merged=QC_DREAM_MERGED_PATH
@@ -522,13 +548,14 @@ rule qc_dream:
         prefix=lambda wc: f"dream_qc_merged_{SUFFIX}",
         cross_flag=lambda wc: (
             "--crossdisorder-only" if config.get("qc_crossdisorder_only", False) else ""
-        )
+        ),
+        script=QC_DREAM_META_PY
     shell:
         r"""
         mkdir -p {params.outdir}
         mkdir -p {params.plotdir}
 
-        python scripts/qc_dream_meta.py \
+        python {params.script} \
           --mode dream \
           --contrast-map {input.contrast_map} \
           --per-contrast-dir {params.per_contrast_dir} \
@@ -541,7 +568,7 @@ rule qc_dream:
 
 rule qc_meta:
     input:
-        contrast_map="data/metadata/contrast_map_nodup.csv",
+        contrast_map=CONTRAST_MAP,
         meta_parquets=meta_targets()
     output:
         merged=QC_META_MERGED_PATH
@@ -550,13 +577,14 @@ rule qc_meta:
         outdir=META_ANALYSIS_DIR,
         plotdir=META_PLOTS_DIR,
         prefix=f"meta_qc_merged_{SUFFIX}",
-        cross_flag="--crossdisorder-only" if config.get("qc_crossdisorder_only", False) else ""
+        cross_flag="--crossdisorder-only" if config.get("qc_crossdisorder_only", False) else "",
+        script=QC_DREAM_META_PY
     shell:
         r"""
         mkdir -p {params.outdir}
         mkdir -p {params.plotdir}
 
-        python scripts/qc_dream_meta.py \
+        python {params.script} \
           --mode meta \
           --contrast-map {input.contrast_map} \
           --meta-dir {params.meta_dir} \

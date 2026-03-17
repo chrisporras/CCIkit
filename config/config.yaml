@@ -5,27 +5,38 @@
 # ----------------------------
 # General parameters
 # ----------------------------
-sample_label: SubID
-cell_label: subclass
-data_dir: data/h5ad/
-results_dir: results/globalPC1/
-h5ad_file: 240124_PsychAD_freeze3_FULL_clean.h5ad
-donor_h5ad_dir: data/h5ad/donors/
-donor_file: data/metadata/psychad_subid_list.csv
+sample_label: patient
+cell_label: cell_type
+data_dir: examples/data/h5ad/
+results_dir: examples/results/
+h5ad_file: kang_2018.h5ad
+donor_h5ad_dir: examples/data/h5ad/donors/
+donor_file: examples/data/metadata/kang_2018_donorlist.csv
 force_log1p: false
-use_split_h5ad: true
-metadata_file: data/metadata/260108_metadata_with_global_residual_PCs_pcs5.csv
-contrast_map: data/metadata/contrast_map_nodup.csv
+use_split_h5ad: false
+metadata_file: examples/data/metadata/kang_2018_obs.csv
+contrast_map: examples/data/metadata/contrast_map.csv
 
 # Optional overrides (null => Snakefile builds provenance-rich paths)
-aggregated_path: results/globalPC1/SubID/subclass/lr_means/liana_merged/liana_aggregated.parquet
+aggregated_path: null
 pivoted_path: null
 
 # Which CCI score column to pivot/use
 score_column: lr_means
 
+# STAGE_TARGETS = {
+#     "aggregate": [AGGREGATED_PATH],
+#     "metrics":   [BARPLOT_PATH, HEATMAP_PATH],
+#     "pivot":     [DREAM_PIVOT_PATH, FILTER_SUMMARY_PATH],
+#     "dream":     dream_targets(),
+#     "manifest":  [DREAM_MANIFEST],
+#     "meta":      meta_targets(),
+#     "qc_dream":  [QC_DREAM_MERGED_PATH],
+#     "qc_meta":   [QC_META_MERGED_PATH],
+# }
+
 build:
-  stages: [dream, manifest, meta, qc_dream, qc_meta]
+  stages: [aggregate]
 
 # ----------------------------
 # DONOR SUBSETTING
@@ -159,55 +170,8 @@ qc_crossdisorder_only: true
 # Pairs & lists of contrasts
 # ----------------------------
 contrast_pairs:
-  - [c02x, c03x]
-  - [c45x, c46x]
-  - [c47x, c48x]
-  - [c49x, c50x]
-  - [c51x, c52x]
-  - [c54x, c55x]
-  - [c56x, c57x]
-  - [c59x, c60x]
-  - [r01x, r02x]
-  - [r03x, r04x]
-  - [r05x, r06x]
-  - [r07x, r08x]
-  - [c53x, c63x]
+  - [condition, condition]
+
 
 contrasts:
-  - c01x
-  - c02x
-  - c03x
-  - c07x
-  - c08x
-  - r01x
-  - r02x
-  - r03x
-  - r04x
-  - r05x
-  - r06x
-  - r07x
-  - r08x
-  - r09x
-  - c41x
-  - c42x
-  - c43x
-  - c44x
-  - c45x
-  - c46x
-  - c47x
-  - c48x
-  - c49x
-  - c50x
-  - c51x
-  - c52x
-  - c53x
-  - c54x
-  - c55x
-  - c56x
-  - c57x
-  - c58x
-  - c59x
-  - c60x
-  - c63x
-  # - r09x_MSSM
-  # - r09x_RUSH
+  - condition

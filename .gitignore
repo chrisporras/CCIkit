@@ -21,3 +21,6 @@ docs/
 plots/
 logs/
 .ipynb_checkpoints/
+examples/
+*.csv
+*.txt

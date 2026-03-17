@@ -1,0 +1,178 @@
+# ======================================================================
+# LIANA + DREAM pipeline config
+# ======================================================================
+
+# ----------------------------
+# General parameters
+# ----------------------------
+sample_label: individualID
+cell_label: Cell_Type
+data_dir: data/h5ad/
+results_dir: results/
+h5ad_file: 240322_Mathys2023Cell_427snRNA_FINAL.h5ad
+donor_h5ad_dir: data/h5ad/donors/
+donor_file: data/metadata/mathys_2023_donors.csv
+force_log1p: false
+use_split_h5ad: true
+metadata_file: data/metadata/mathys_obs.csv
+contrast_map: data/metadata/contrast_map.csv
+
+# Optional overrides (null => Snakefile builds provenance-rich paths)
+aggregated_path: null
+pivoted_path: null
+
+# Which CCI score column to pivot/use
+score_column: lr_means
+
+# STAGE_TARGETS = {
+#     "aggregate": [AGGREGATED_PATH],
+#     "metrics":   [BARPLOT_PATH, HEATMAP_PATH],
+#     "pivot":     [DREAM_PIVOT_PATH, FILTER_SUMMARY_PATH],
+#     "dream":     dream_targets(),
+#     "manifest":  [DREAM_MANIFEST],
+#     "meta":      meta_targets(),
+#     "qc_dream":  [QC_DREAM_MERGED_PATH],
+#     "qc_meta":   [QC_META_MERGED_PATH],
+# }
+
+build:
+  stages: [aggregate]
+
+# ----------------------------
+# DONOR SUBSETTING
+# ----------------------------
+subset_expression: null  # e.g. 'region_level_2 == "Prefrontal cortex"'
+
+# ----------------------------
+# FILTERING + DREAM SUBSETTING (profile-based)
+# ----------------------------
+filters:
+  active_profile: nofilter
+
+  profiles:
+    strict:
+      label: strict
+      engine: pyarrow
+
+      # (A) pre-pivot CCI filters (LIANA outputs)
+      cci_filters:
+        ranks:
+          magnitude_rank: 0.05
+          specificity_rank: 0.05
+        coverage:
+          min_donors: 10
+          min_prop: null
+          total_donors: null
+        variance:
+          min_cci_var: 0.01
+
+      # (B) dream contrast subsetting filters (run_dream stage)
+      dream_subset:
+        min_donor_frac: 0.90
+        min_cci_frac: 0.90
+        min_donors: 15
+        min_ccis: 25
+
+    lenient:
+      label: lenient
+      engine: pyarrow
+
+      cci_filters:
+        ranks:
+          magnitude_rank: 0.20
+          specificity_rank: 0.20
+        coverage:
+          min_donors: null
+          min_prop: 0.02
+          total_donors: null
+        variance:
+          min_cci_var: 0.00
+
+      dream_subset:
+        min_donor_frac: 0.80
+        min_cci_frac: 0.80
+        min_donors: 10
+        min_ccis: 10
+
+    nofilter:
+      label: nofilter
+      engine: pyarrow
+
+      # Let everything through pre-pivot:
+      # - ranks: 1.0 means "keep everything" if your code is rank <= threshold
+      # - coverage: min_prop=0 and min_donors=null => no donor coverage filtering
+      # - variance: 0 => no variance filtering
+      cci_filters:
+        ranks:
+          magnitude_rank: 1.0
+          specificity_rank: 1.0
+        coverage:
+          min_donors: null
+          min_prop: 0.0
+          total_donors: null
+        variance:
+          min_cci_var: 0.0
+
+      # Let everything through dream subset filters:
+      # - fractions = 0 means don't require coverage across donors/ccis
+      # - mins = 0 means don't require absolute minimum sizes
+      dream_subset:
+        min_donor_frac: 0.0
+        min_cci_frac: 0.0
+        min_donors: 0
+        min_ccis: 0
+
+# ----------------------------
+# DREAM stage
+# ----------------------------
+regression_mode: linear
+
+covariates:
+  - Age
+  - Sex
+  - PMI
+  - prep
+  - n_cells
+  - Brain_bank
+  - PC1
+
+covariate_map:
+  ASAP_team_id: "(1 | ASAP_team_id)"
+  region_level_2: "(1 | region_level_2)"
+  race: "(1 | race)"
+  age_at_collection: "scale(age_at_collection)"
+  sex: "(1 | sex)"
+  duration_pmi: "duration_pmi"
+  Age: "scale(Age)"
+  Sex: "Sex"
+  PMI: "scale(PMI)"
+  prep: "prep"
+  avg_n_counts: "log(avg_n_counts)"
+  n_cells: "log(n_cells)"
+  Brain_bank: "Brain_bank"
+  PC1: "scale(PC1)"
+  PC2: "scale(PC2)"
+  PC3: "scale(PC3)"
+  PC4: "scale(PC4)"
+  PC5: "scale(PC5)"
+
+n_cores: 8
+
+# ----------------------------
+# Meta-analysis controls
+# ----------------------------
+meta_method: FE
+meta_overwrite: true
+meta_verbose: true
+qc_crossdisorder_only: true
+
+# ----------------------------
+# Pairs & lists of contrasts
+# ----------------------------
+contrast_pairs:
+  - [ADdiag2types, ADdiag3types]
+
+
+contrasts:
+  - ADdiag2types
+  - ADdiag3types
