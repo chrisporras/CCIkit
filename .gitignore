@@ -17,7 +17,7 @@ data/debug/*
 *.tsv
 *.RDataTmp
 *.pyc
-docs/
+notebooks/
 plots/
 logs/
 .ipynb_checkpoints/
